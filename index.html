@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSON 转代码工具</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --text: #1f2328;
+    --text-muted: #6b7280;
+    --text-faint: #9ca3af;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --success: #0a7a4f;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --radius: 10px;
+
+    /* 代码语法着色 */
+    --c-keyword: #d73a49;
+    --c-type: #005cc5;
+    --c-ident: #24292e;
+    --c-string: #0a7a4f;
+    --c-number: #1d6feb;
+    --c-comment: #6a737d;
+  }
+  html.dark {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --border-strong: #484f58;
+    --text: #e6edf3;
+    --text-muted: #9198a1;
+    --text-faint: #6e7681;
+    --accent: #58a6ff;
+    --accent-hover: #79b8ff;
+    --accent-soft: #1a2332;
+    --danger: #f87171;
+    --danger-soft: #2a1a1c;
+    --shadow: 0 1px 3px rgba(0,0,0,.4);
+
+    --c-keyword: #ff7b72;
+    --c-type: #79c0ff;
+    --c-ident: #e6edf3;
+    --c-string: #7ee787;
+    --c-number: #79c0ff;
+    --c-comment: #8b949e;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 650; }
+  .logo .mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    color: #fff; font-size: 14px; font-weight: 700; line-height: 1;
+  }
+  .logo .sub { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+  .spacer { flex: 1; }
+
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel);
+    color: var(--text-muted); cursor: pointer;
+    display: grid; place-items: center; transition: all .15s;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--bg); }
+  .icon-btn svg { width: 18px; height: 18px; }
+  header .icon-btn { border: none; background: transparent; }
+  header .icon-btn:hover { background: var(--bg); border-color: transparent; }
+
+  /* ---------- Toolbar ---------- */
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px 20px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 34px; padding: 0 12px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    font-size: 13px; cursor: pointer; transition: all .15s; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn svg { width: 15px; height: 15px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.ghost { border-color: transparent; color: var(--text-muted); }
+  .btn.ghost:hover { background: var(--bg); color: var(--text); }
+  .divider { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+  .seg {
+    display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  }
+  .seg button {
+    height: 34px; padding: 0 11px; border: 0; background: var(--panel);
+    color: var(--text-muted); font-size: 12.5px; cursor: pointer;
+    border-right: 1px solid var(--border); transition: all .15s;
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover { background: var(--bg); color: var(--text); }
+  .seg button.active { background: var(--accent-soft); color: var(--accent); }
+
+  .root-type {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 34px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    font-size: 13px;
+  }
+  .root-type label { color: var(--text-muted); font-size: 12px; }
+  .root-type input {
+    width: 90px; border: 0; background: transparent; color: var(--text);
+    font-size: 13px; font-family: inherit; outline: none;
+  }
+
+  .stat { font-size: 12px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+  .stat b { color: var(--text); font-weight: 600; }
+
+  /* ---------- Main split ---------- */
+  main { flex: 1; overflow: hidden; display: flex; }
+  .panel {
+    flex: 1; min-width: 0; display: flex; flex-direction: column;
+    background: var(--panel); border-right: 1px solid var(--border);
+  }
+  .panel:last-child { border-right: 0; }
+  .panel-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 14px; border-bottom: 1px solid var(--border);
+    background: var(--bg); font-size: 12px; color: var(--text-muted);
+  }
+  .panel-head b { color: var(--text); font-weight: 600; }
+  .panel-body { flex: 1; position: relative; min-height: 0; }
+  .panel-body textarea, .panel-body pre {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    border: 0; margin: 0; padding: 14px 16px;
+    font-family: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.7; overflow: auto; resize: none;
+  }
+  .panel-body textarea {
+    background: var(--panel); color: var(--text); outline: none;
+  }
+  .panel-body pre {
+    background: var(--panel); color: var(--c-ident);
+    white-space: pre; word-wrap: normal;
+  }
+
+  /* 拖拽提示 */
+  .drop-hint {
+    position: absolute; inset: 0; z-index: 10;
+    display: none; align-items: center; justify-content: center;
+    background: var(--accent-soft); border: 2px dashed var(--accent);
+    color: var(--accent); font-size: 14px; font-weight: 600;
+  }
+  .drop-hint.show { display: flex; }
+
+  /* ---------- Error ---------- */
+  .error-box {
+    position: absolute; inset: 0; z-index: 20;
+    background: var(--danger-soft); border: 1px solid var(--danger);
+    padding: 20px 22px; overflow: auto;
+  }
+  .error-box h3 { margin: 0 0 8px; color: var(--danger); font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .error-box .msg { font-family: monospace; font-size: 13px; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+  .error-box textarea {
+    width: 100%; min-height: 160px; margin-top: 14px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--panel); color: var(--text);
+    padding: 12px; font-family: monospace; font-size: 13px; resize: vertical;
+  }
+  .error-box textarea:focus { outline: none; border-color: var(--accent); }
+
+  /* ---------- Modal (paste) ---------- */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    display: none; align-items: center; justify-content: center;
+    z-index: 100; padding: 20px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    width: 100%; max-width: 680px; max-height: 80vh;
+    background: var(--panel); border-radius: 14px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.25);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; }
+  .modal-head h3 { margin: 0; font-size: 15px; flex: 1; }
+  .modal-body { padding: 16px 20px; overflow: auto; }
+  .modal-body textarea {
+    width: 100%; min-height: 280px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg); color: var(--text);
+    padding: 12px; font-family: monospace; font-size: 13px; line-height: 1.7; resize: vertical;
+  }
+  .modal-body textarea:focus { outline: none; border-color: var(--accent); }
+  .modal-foot { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+
+  /* ---------- Toast ---------- */
+  #toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--text); color: var(--panel);
+    padding: 9px 16px; border-radius: 8px; font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.2);
+    opacity: 0; pointer-events: none; transition: all .22s;
+    z-index: 200; display: flex; align-items: center; gap: 7px;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast svg { width: 15px; height: 15px; }
+
+  /* ---------- 代码着色 token ---------- */
+  .tok-kw { color: var(--c-keyword); }
+  .tok-type { color: var(--c-type); }
+  .tok-str { color: var(--c-string); }
+  .tok-num { color: var(--c-number); }
+  .tok-comment { color: var(--c-comment); }
+
+  .hidden { display: none !important; }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 6px; border: 2px solid var(--bg); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-faint); }
+
+  @media (max-width: 760px) {
+    main { flex-direction: column; }
+    .panel { border-right: 0; border-bottom: 1px solid var(--border); }
+    .panel:last-child { border-bottom: 0; }
+    .toolbar { padding: 8px 12px; gap: 6px; }
+    .logo .sub { display: none; }
+    .btn { height: 32px; padding: 0 10px; font-size: 12.5px; }
+    .root-type input { width: 70px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="mark">{}&gt;</div>
+    <div>
+      JSON 转代码工具
+      <div class="sub">JSON → TypeScript / Go / Python</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <a class="icon-btn" href="https://github.com/wangruofeng/json-to-code" target="_blank" rel="noopener noreferrer" title="查看 GitHub 源码" aria-label="GitHub 源码仓库">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.37.5 0 5.78 0 12.292c0 5.211 3.438 9.63 8.205 11.188.6.111.82-.254.82-.567 0-.28-.01-1.022-.015-2.005-3.338.711-4.042-1.582-4.042-1.582-.546-1.361-1.335-1.725-1.335-1.725-1.087-.731.084-.716.084-.716 1.205.082 1.838 1.215 1.838 1.215 1.07 1.803 2.809 1.282 3.495.981.108-.763.417-1.282.76-1.577-2.665-.295-5.466-1.309-5.466-5.827 0-1.287.465-2.339 1.235-3.164-.135-.297-.54-1.498.105-3.121 0 0 1.005-.316 3.3 1.209.96-.262 1.98-.392 3-.397 1.02.005 2.04.135 3 .397 2.28-1.525 3.285-1.209 3.285-1.209.645 1.623.24 2.824.12 3.121.765.825 1.23 1.877 1.23 3.164 0 4.53-2.805 5.527-5.475 5.817.42.354.81 1.077.81 2.182 0 1.578-.015 2.846-.015 3.229 0 .309.21.678.825.562C20.565 21.917 24 17.495 24 12.292 24 5.78 18.627.5 12 .5z"/></svg>
+  </a>
+  <button class="icon-btn" id="themeBtn" title="切换深浅色"></button>
+</header>
+
+<div class="toolbar">
+  <button class="btn" id="importBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    导入
+  </button>
+  <button class="btn" id="pasteBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+    粘贴
+  </button>
+  <button class="btn ghost" id="sampleBtn">示例</button>
+
+  <div class="divider"></div>
+
+  <div class="seg" id="langSeg">
+    <button data-lang="typescript">TypeScript</button>
+    <button data-lang="go">Go</button>
+    <button data-lang="python">Python</button>
+  </div>
+
+  <div class="divider"></div>
+
+  <label class="root-type" title="根类型名称">
+    <label for="rootTypeInput">根类型</label>
+    <input id="rootTypeInput" type="text" value="Root" spellcheck="false" autocomplete="off">
+  </label>
+
+  <div class="divider"></div>
+
+  <button class="btn" id="copyBtn" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    复制代码
+  </button>
+  <button class="btn" id="downloadBtn" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    下载
+  </button>
+
+  <div class="spacer"></div>
+  <div class="stat" id="statBar">
+    <b id="statTypes">0</b><span>个类型</span>
+    <span>·</span>
+    <b id="statLines">0</b><span>行代码</span>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept=".json,application/json,.txt,text/plain" class="hidden">
+
+<main id="main">
+  <div class="panel">
+    <div class="panel-head">
+      <b>JSON 输入</b>
+      <span>粘贴或拖拽 .json 文件</span>
+    </div>
+    <div class="panel-body">
+      <textarea id="jsonInput" placeholder='{&#10;  "在此粘贴 JSON": "左侧输入，右侧实时生成代码"&#10;}' spellcheck="false"></textarea>
+      <div class="drop-hint" id="dropHint">松开以导入 JSON 文件</div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <b>生成代码</b>
+      <span id="langLabel">TypeScript</span>
+    </div>
+    <div class="panel-body">
+      <pre id="codeOutput" tabindex="0" aria-label="生成的代码"><code></code></pre>
+      <div class="error-box hidden" id="errorBox">
+        <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> JSON 解析失败</h3>
+        <div class="msg" id="errorMsg"></div>
+        <textarea spellcheck="false" id="errText"></textarea>
+        <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn primary" id="errRetryBtn">重试</button>
+          <button class="btn" id="errEditBtn">编辑</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Paste modal -->
+<div class="modal-backdrop" id="pasteModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>粘贴 JSON 文本</h3>
+      <button class="icon-btn" id="pasteCloseBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <textarea id="pasteArea" placeholder='{"example": "在此粘贴你的 JSON 文本"}' spellcheck="false"></textarea>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="pasteCancelBtn">取消</button>
+      <button class="btn primary" id="pasteLoadBtn">解析</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   JSON 转代码工具
+   - 单文件、零依赖、纯前端
+   - 将 JSON 转换为 TypeScript / Go / Python 类型代码
+   - 左侧输入，右侧实时生成，支持导入/粘贴/示例/复制/下载
+   ========================================================= */
+
+const $ = (s) => document.querySelector(s);
+const state = {
+  lang: 'typescript',       // 当前目标语言
+  rootName: 'Root',         // 根类型名
+  rawText: '',              // 原始 JSON 文本
+  data: null,               // 解析后的数据
+  generated: '',            // 当前生成的代码
+  generatedLines: 0,        // 代码行数
+  generatedTypes: 0         // 类型数量
+};
+
+/* ---------- 通用工具 ---------- */
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function byteLength(str) { try { return new Blob([str]).size; } catch { return str.length; } }
+function getType(v) {
+  if (v === null) return 'null';
+  if (Array.isArray(v)) return 'array';
+  return typeof v;
+}
+
+let toastTimer;
+function showToast(msg, ok = true) {
+  const t = $('#toast');
+  t.innerHTML = (ok
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+  ) + '<span>' + escapeHtml(msg) + '</span>';
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  document.body.removeChild(ta);
+  return ok;
+}
+async function copyAndToast(text, msg) {
+  if (await copyText(text)) showToast(msg);
+  else showToast('复制失败', false);
+}
+
+function downloadFile(text, filename, mime) {
+  const blob = new Blob([text], { type: (mime || 'text/plain') + ';charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------- 标识符清理 ---------- */
+function toPascalCase(name) {
+  // 仅保留 Unicode 字母、数字、下划线、空格与连字符，再转为 PascalCase
+  let s = String(name).replace(/[^\p{L}\p{N}_\s\-]/gu, ' ');
+  s = s.replace(/[-_\s]+/g, ' ').trim();
+  if (!s) return 'Item';
+  return s.split(/\s+/).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join('');
+}
+function toCamelCase(name) {
+  const pc = toPascalCase(name);
+  return pc[0].toLowerCase() + pc.slice(1);
+}
+function toSnakeCase(name) {
+  // 保留 Unicode 字母、数字、下划线、空格与连字符
+  let s = String(name).replace(/[^\p{L}\p{N}_\s\-]/gu, ' ');
+  s = s.replace(/[-\s]+/g, '_').replace(/([\p{Ll}])([\p{Lu}])/gu, '$1_$2').toLowerCase();
+  s = s.replace(/_+/g, '_').replace(/^_+|_+$/g, '');
+  if (!/^\p{L}|_/u.test(s)) s = '_' + s;
+  return s || 'field';
+}
+function cleanTypeName(name, fallback) {
+  const pc = toPascalCase(name);
+  if (!pc) return fallback || 'Root';
+  if (/^[0-9]/.test(pc)) return 'T' + pc;
+  return pc;
+}
+function isValidIdentifier(name, lang) {
+  if (lang === 'python') return /^[\p{L}_][\p{L}\p{N}_]*$/u.test(name);
+  return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(name);
+}
+function cleanRootName(name) {
+  const pc = cleanTypeName(name, 'Root');
+  return pc;
+}
+
+/* ---------- 类型系统 ---------- */
+/*
+  中间类型表示：
+  { kind:'scalar', type:'number'|'string'|'boolean'|'null'|'any', integer?:boolean }
+  { kind:'array', item:Type }
+  { kind:'object', props:{[key]:{type:Type, optional:boolean}} }
+  { kind:'union', types:Type[] }
+*/
+function scalarType(type, integer) {
+  return { kind: 'scalar', type, integer: !!integer };
+}
+function isNumberInteger(n) {
+  return Number.isFinite(n) && n === Math.trunc(n);
+}
+function inferValueType(value) {
+  const t = getType(value);
+  if (t === 'null') return scalarType('null');
+  if (t === 'boolean') return scalarType('boolean');
+  if (t === 'string') return scalarType('string');
+  if (t === 'number') return scalarType('number', isNumberInteger(value));
+  if (t === 'array') {
+    if (value.length === 0) return { kind: 'array', item: scalarType('any') };
+    return { kind: 'array', item: mergeTypes(value.map(inferValueType)) };
+  }
+  // object
+  const props = {};
+  for (const key of Object.keys(value)) {
+    props[key] = { type: inferValueType(value[key]), optional: false };
+  }
+  return { kind: 'object', props };
+}
+
+function mergeTypes(types) {
+  if (types.length === 0) return scalarType('any');
+  if (types.length === 1) return types[0];
+
+  // 分离标量、数组、对象、联合
+  const scalars = [];
+  const arrays = [];
+  const objects = [];
+  for (const t of types) {
+    if (t.kind === 'union') { mergeTypes(t.types); continue; }
+    if (t.kind === 'scalar') scalars.push(t);
+    else if (t.kind === 'array') arrays.push(t);
+    else if (t.kind === 'object') objects.push(t);
+  }
+
+  // 标量合并：去重；null 保留为可空标志
+  const scalarMap = new Map(); // type -> integer?
+  for (const s of scalars) {
+    if (s.type === 'null') scalarMap.set('null', null);
+    else {
+      const prev = scalarMap.get(s.type);
+      if (s.type === 'number' && s.integer && prev !== false) scalarMap.set(s.type, true);
+      else if (s.type === 'number') scalarMap.set(s.type, false);
+      else scalarMap.set(s.type, prev ?? null);
+    }
+  }
+
+  // 数组合并：合并元素类型
+  let mergedArray = null;
+  if (arrays.length) {
+    const itemTypes = arrays.map(a => a.item);
+    mergedArray = { kind: 'array', item: mergeTypes(itemTypes) };
+  }
+
+  // 对象合并：键取并集，缺失键标记可选
+  let mergedObject = null;
+  if (objects.length) {
+    const allKeys = new Set();
+    for (const o of objects) Object.keys(o.props).forEach(k => allKeys.add(k));
+    const props = {};
+    for (const key of allKeys) {
+      const keyTypes = [];
+      let optional = false;
+      for (const o of objects) {
+        if (o.props[key]) keyTypes.push(o.props[key].type);
+        else optional = true;
+      }
+      props[key] = { type: mergeTypes(keyTypes), optional };
+    }
+    mergedObject = { kind: 'object', props };
+  }
+
+  const results = [];
+  for (const [type, integer] of scalarMap) {
+    results.push(scalarType(type, integer === true));
+  }
+  if (mergedArray) results.push(mergedArray);
+  if (mergedObject) results.push(mergedObject);
+
+  if (results.length === 1) return results[0];
+  return { kind: 'union', types: results };
+}
+
+/* ---------- 代码生成 ---------- */
+/*
+  所有生成器接收中间类型树，返回字符串数组（每行一行）。
+  命名策略：
+  - 对象类型名称由父级名称 + 字段名推导。
+  - 数组中的对象若无字段名，使用 Item 后缀。
+*/
+function countLines(lines) {
+  // 过滤空行，统计有效代码行
+  return lines.filter(l => l.trim()).length;
+}
+
+const LANG_EXT = {
+  typescript: ['ts', 'TypeScript', 'application/typescript'],
+  go: ['go', 'Go', 'text/x-go'],
+  python: ['py', 'Python', 'text/x-python']
+};
+
+function isNullable(type) {
+  return type.kind === 'union' && type.types.some(t => t.kind === 'scalar' && t.type === 'null');
+}
+function nonNullTypes(type) {
+  if (type.kind !== 'union') return [type];
+  return type.types.filter(t => !(t.kind === 'scalar' && t.type === 'null'));
+}
+
+/* --- TypeScript 生成器 --- */
+function generateTs(type, rootName) {
+  const defs = [];
+  const emitted = new Set();
+
+  function tsTypeName(t, fallbackName) {
+    if (t.kind === 'scalar') {
+      if (t.type === 'number') return 'number';
+      if (t.type === 'boolean') return 'boolean';
+      if (t.type === 'string') return 'string';
+      if (t.type === 'null') return 'null';
+      return 'any';
+    }
+    if (t.kind === 'array') {
+      const item = tsTypeName(t.item, fallbackName + 'Item');
+      return item + '[]';
+    }
+    if (t.kind === 'object') {
+      const name = fallbackName;
+      if (!emitted.has(name)) {
+        emitted.add(name);
+        const bodyLines = [];
+        for (const key of Object.keys(t.props)) {
+          const p = t.props[key];
+          const propName = isValidIdentifier(key) ? key : `'${key.replace(/'/g, "\\'")}'`;
+          const typeStr = tsFieldType(p.type, name + cleanTypeName(key, 'Item'));
+          const opt = p.optional ? '?' : '';
+          bodyLines.push(`  ${propName}${opt}: ${typeStr};`);
+        }
+        defs.push(`interface ${name} {`);
+        if (bodyLines.length) defs.push(...bodyLines);
+        else defs.push('  // 空对象');
+        defs.push('}');
+      }
+      return name;
+    }
+    if (t.kind === 'union') {
+      const parts = t.types.map(x => tsTypeName(x, fallbackName));
+      return parts.join(' | ');
+    }
+    return 'any';
+  }
+
+  function tsFieldType(t, fallbackName) {
+    if (isNullable(t)) {
+      const parts = nonNullTypes(t).map(x => tsTypeName(x, fallbackName));
+      return parts.join(' | ') + ' | null';
+    }
+    return tsTypeName(t, fallbackName);
+  }
+
+  tsTypeName(type, rootName);
+  return defs;
+}
+
+/* --- Go 生成器 --- */
+function generateGo(type, rootName) {
+  const defs = [];
+  const emitted = new Set();
+
+  function goTypeName(t, fallbackName, tagKey) {
+    if (t.kind === 'scalar') {
+      if (t.type === 'number') return t.integer ? 'int' : 'float64';
+      if (t.type === 'boolean') return 'bool';
+      if (t.type === 'string') return 'string';
+      return 'interface{}';
+    }
+    if (t.kind === 'array') {
+      const item = goTypeName(t.item, fallbackName + 'Item', '');
+      return '[]' + item;
+    }
+    if (t.kind === 'object') {
+      const name = fallbackName;
+      if (!emitted.has(name)) {
+        emitted.add(name);
+        const bodyLines = [];
+        for (const key of Object.keys(t.props)) {
+          const p = t.props[key];
+          const fieldName = cleanTypeName(key, 'Field');
+          const jsonTag = `json:"${key}${p.optional ? ',omitempty' : ''}"`;
+          const typeStr = goFieldType(p.type, name + cleanTypeName(key, 'Item'), key);
+          bodyLines.push(`\t${fieldName} ${typeStr} \`${jsonTag}\``);
+        }
+        defs.push(`type ${name} struct {`);
+        if (bodyLines.length) defs.push(...bodyLines);
+        else defs.push('\t// 空对象');
+        defs.push('}');
+      }
+      return name;
+    }
+    if (t.kind === 'union') {
+      // Go 遇到联合类型使用 interface{} 兜底
+      return 'interface{}';
+    }
+    return 'interface{}';
+  }
+
+  function goFieldType(t, fallbackName) {
+    if (isNullable(t)) {
+      const inner = nonNullTypes(t)[0];
+      if (inner) {
+        const base = goTypeName(inner, fallbackName, '');
+        return base === 'interface{}' ? 'interface{}' : '*' + base;
+      }
+      return 'interface{}';
+    }
+    return goTypeName(t, fallbackName, '');
+  }
+
+  defs.push('package main');
+  defs.push('');
+  goTypeName(type, rootName, '');
+  return defs;
+}
+
+/* --- Python 生成器 --- */
+function generatePython(type, rootName) {
+  const defs = [];
+  const emitted = new Set();
+  let needsAny = false;
+  let needsOptional = false;
+
+  function pyTypeName(t, fallbackName) {
+    if (t.kind === 'scalar') {
+      if (t.type === 'number') return t.integer ? 'int' : 'float';
+      if (t.type === 'boolean') return 'bool';
+      if (t.type === 'string') return 'str';
+      if (t.type === 'null') { needsAny = true; return 'Any'; }
+      needsAny = true;
+      return 'Any';
+    }
+    if (t.kind === 'array') {
+      const item = pyTypeName(t.item, fallbackName + 'Item');
+      return `list[${item}]`;
+    }
+    if (t.kind === 'object') {
+      const name = fallbackName;
+      if (!emitted.has(name)) {
+        emitted.add(name);
+        const bodyLines = [];
+        for (const key of Object.keys(t.props)) {
+          const p = t.props[key];
+          const fieldName = toSnakeCase(key);
+          const needsMeta = fieldName !== key || !isValidIdentifier(fieldName, 'python');
+          const typeStr = pyFieldType(p.type, name + cleanTypeName(key, 'Item'));
+          const defaultVal = p.optional ? ' = None' : '';
+          const meta = needsMeta ? `  # JSON key: "${key}"` : '';
+          bodyLines.push(`    ${fieldName}: ${typeStr}${defaultVal}${meta}`);
+        }
+        defs.push('@dataclass');
+        defs.push(`class ${name}:`);
+        if (bodyLines.length) defs.push(...bodyLines);
+        else defs.push('    pass');
+      }
+      return name;
+    }
+    if (t.kind === 'union') {
+      // Python 对可空类型用 Optional，其它联合用 Any
+      if (isNullable(t)) {
+        const nonNull = nonNullTypes(t);
+        if (nonNull.length === 1) {
+          needsOptional = true;
+          return `Optional[${pyTypeName(nonNull[0], fallbackName)}]`;
+        }
+      }
+      needsAny = true;
+      return 'Any';
+    }
+    needsAny = true;
+    return 'Any';
+  }
+
+  function pyFieldType(t, fallbackName) {
+    return pyTypeName(t, fallbackName);
+  }
+
+  if (needsOptional || needsAny) {
+    const imports = [];
+    if (needsAny) imports.push('Any');
+    if (needsOptional) imports.push('Optional');
+    defs.push(`from typing import ${imports.join(', ')}`);
+  }
+  defs.push('from dataclasses import dataclass');
+  defs.push('');
+  pyTypeName(type, rootName);
+  return defs;
+}
+
+function generateCode(type, lang, rootName) {
+  if (lang === 'typescript') return generateTs(type, rootName);
+  if (lang === 'go') return generateGo(type, rootName);
+  return generatePython(type, rootName);
+}
+
+/* ---------- 语法着色（仅关键字/类型/标识符三色，DOM 构建） ---------- */
+function renderHighlighted(lines, lang, container) {
+  container.innerHTML = '';
+  const code = document.createElement('code');
+  code.style.display = 'block';
+
+  // 简单关键词集合
+  const keywords = {
+    typescript: new Set(['interface']),
+    go: new Set(['package', 'type', 'struct']),
+    python: new Set(['from', 'import', 'class', 'def', 'pass', 'return', 'if', 'else', 'elif', 'for', 'while', 'in', 'is', 'not', 'and', 'or', 'True', 'False', 'None', '@dataclass'])
+  }[lang];
+  const typeRe = {
+    typescript: /^(number|string|boolean|null|any)$/,
+    go: /^(int|float64|bool|string|interface\{\})$/,
+    python: /^(int|float|str|bool|Any|Optional|list|None)$/
+  }[lang];
+
+  for (const line of lines) {
+    const div = document.createElement('div');
+    if (!line.trim()) {
+      div.appendChild(document.createTextNode('\n'));
+      code.appendChild(div);
+      continue;
+    }
+
+    // 行级注释处理
+    let content = line;
+    let commentPart = '';
+    let commentIndex = -1;
+    if (lang === 'python' || lang === 'typescript') {
+      const idx = content.indexOf('//');
+      if (idx !== -1) { commentIndex = idx; commentPart = content.slice(idx); content = content.slice(0, idx); }
+    }
+    if (lang === 'go') {
+      const idx = content.indexOf('//');
+      if (idx !== -1 && !content.slice(0, idx).includes('`')) {
+        commentIndex = idx; commentPart = content.slice(idx); content = content.slice(0, idx);
+      }
+    }
+
+    const tokens = content.split(/(\s+|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\[\]\{\}\(\)<>,;:|?=&!+\-*\/]+)/g);
+    for (const tok of tokens) {
+      if (!tok) continue;
+      let el;
+      if (keywords.has(tok)) {
+        el = document.createElement('span'); el.className = 'tok-kw'; el.textContent = tok;
+      } else if (typeRe.test(tok)) {
+        el = document.createElement('span'); el.className = 'tok-type'; el.textContent = tok;
+      } else if (/^"|^'/.test(tok)) {
+        el = document.createElement('span'); el.className = 'tok-str'; el.textContent = tok;
+      } else if (/^-?\d+(\.\d+)?$/.test(tok)) {
+        el = document.createElement('span'); el.className = 'tok-num'; el.textContent = tok;
+      } else {
+        el = document.createTextNode(tok);
+      }
+      div.appendChild(el);
+    }
+    if (commentPart) {
+      const c = document.createElement('span'); c.className = 'tok-comment'; c.textContent = commentPart;
+      div.appendChild(c);
+    }
+    code.appendChild(div);
+  }
+  container.appendChild(code);
+}
+
+/* ---------- 错误定位 ---------- */
+function parseErrorInfo(err, text) {
+  const msg = (err && err.message) ? err.message : String(err);
+  const pos = msg.match(/position\s+(\d+)/i);
+  if (!pos) return { msg, line: null, col: null, offset: null };
+  const offset = parseInt(pos[1], 10);
+  const before = text.slice(0, offset);
+  const line = before.split('\n').length;
+  const col = offset - before.lastIndexOf('\n');
+  return { msg, line, col, offset };
+}
+function showError(err) {
+  const info = parseErrorInfo(err, state.rawText);
+  let fullMsg = info.msg;
+  if (info.line !== null) {
+    fullMsg += `\n位置：第 ${info.line} 行，第 ${info.col} 列（字符偏移 ${info.offset}）`;
+  }
+  $('#errorMsg').textContent = fullMsg;
+  $('#errText').value = state.rawText;
+  $('#errorBox').classList.remove('hidden');
+  $('#copyBtn').disabled = true;
+  $('#downloadBtn').disabled = true;
+  showToast('JSON 格式有误', false);
+}
+function hideError() {
+  $('#errorBox').classList.add('hidden');
+}
+
+/* ---------- 核心转换流程 ---------- */
+function regenerate() {
+  const text = $('#jsonInput').value;
+  state.rawText = text;
+  state.data = null;
+  state.generated = '';
+  state.generatedLines = 0;
+  state.generatedTypes = 0;
+
+  const trimmed = text.trim();
+  if (!trimmed) {
+    hideError();
+    renderHighlighted(['// 在左侧输入 JSON，右侧将生成代码'], state.lang, $('#codeOutput'));
+    updateStats();
+    $('#copyBtn').disabled = true;
+    $('#downloadBtn').disabled = true;
+    return;
+  }
+
+  let data;
+  try {
+    data = JSON.parse(trimmed);
+  } catch (err) {
+    hideError();
+    showError(err);
+    renderHighlighted(['// JSON 解析失败，请检查输入'], state.lang, $('#codeOutput'));
+    updateStats();
+    return;
+  }
+
+  hideError();
+  state.data = data;
+
+  const inferred = inferValueType(data);
+  const rootName = cleanRootName($('#rootTypeInput').value || 'Root');
+  state.rootName = rootName;
+  const lines = generateCode(inferred, state.lang, rootName);
+  state.generated = lines.join('\n');
+  state.generatedLines = countLines(lines);
+
+  // 统计类型数量：统计生成的 interface/type/struct/class 定义数
+  const typeLineRe = state.lang === 'typescript' ? /^interface\s+/ : state.lang === 'go' ? /^type\s+\w+\s+struct\s*\{/ : /^class\s+/;
+  state.generatedTypes = lines.filter(l => typeLineRe.test(l.trim())).length;
+
+  renderHighlighted(lines, state.lang, $('#codeOutput'));
+  $('#copyBtn').disabled = false;
+  $('#downloadBtn').disabled = false;
+  updateStats();
+}
+
+function updateStats() {
+  $('#statTypes').textContent = state.generatedTypes;
+  $('#statLines').textContent = state.generatedLines;
+}
+
+/* ---------- 事件绑定 ---------- */
+$('#importBtn').addEventListener('click', () => $('#fileInput').click());
+$('#fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (file) readFile(file);
+  e.target.value = '';
+});
+function readFile(file) {
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    $('#jsonInput').value = ev.target.result;
+    regenerate();
+    showToast('已导入：' + file.name);
+  };
+  reader.onerror = () => showToast('读取文件失败', false);
+  reader.readAsText(file, 'utf-8');
+}
+
+$('#pasteBtn').addEventListener('click', () => openPasteModal(''));
+function openPasteModal(text) {
+  $('#pasteArea').value = text || '';
+  $('#pasteModal').classList.add('show');
+  setTimeout(() => $('#pasteArea').focus(), 50);
+}
+function closePasteModal() { $('#pasteModal').classList.remove('show'); }
+$('#pasteCloseBtn').addEventListener('click', closePasteModal);
+$('#pasteCancelBtn').addEventListener('click', closePasteModal);
+$('#pasteLoadBtn').addEventListener('click', () => {
+  $('#jsonInput').value = $('#pasteArea').value;
+  regenerate();
+  closePasteModal();
+});
+
+// 粘贴 modal 点击遮罩关闭
+$('#pasteModal').addEventListener('click', (e) => { if (e.target.id === 'pasteModal') closePasteModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePasteModal(); });
+
+$('#sampleBtn').addEventListener('click', () => {
+  const sample = {
+    "project_name": "json-to-code",
+    "version": "1.0.0",
+    "enabled": true,
+    "description": "一个把 JSON 转成 TypeScript / Go / Python 类型代码的纯前端工具。",
+    "stats": { "users": 1024, "active_rate": 0.873, "peak_concurrency": null },
+    "maintainers": [
+      { "name": "张三", "role": "frontend", "permissions": ["read", "write"] },
+      { "name": "李四", "role": "backend", "permissions": ["read", "write", "deploy"] }
+    ],
+    "config": {
+      "timeout_ms": 30000,
+      "retry": { "count": 3, "interval_ms": 500 },
+      "feature_flags": { "dark_mode": true, "experimental": false }
+    },
+    "tags": ["tool", "json", "frontend"],
+    "empty_array": [],
+    "empty_object": {},
+    "mixed_array": [1, "two", true, null]
+  };
+  $('#jsonInput').value = JSON.stringify(sample, null, 2);
+  regenerate();
+  showToast('已加载示例');
+});
+
+document.querySelectorAll('#langSeg button').forEach(b => {
+  b.addEventListener('click', () => {
+    state.lang = b.dataset.lang;
+    setActiveLang(state.lang);
+    $('#langLabel').textContent = LANG_EXT[state.lang][1];
+    regenerate();
+  });
+});
+function setActiveLang(lang) {
+  document.querySelectorAll('#langSeg button').forEach(b => {
+    b.classList.toggle('active', b.dataset.lang === lang);
+  });
+}
+
+$('#rootTypeInput').addEventListener('input', () => {
+  const input = $('#rootTypeInput');
+  const cleaned = cleanRootName(input.value);
+  if (input.value !== cleaned) {
+    const start = input.selectionStart;
+    input.value = cleaned;
+    input.setSelectionRange(start, start);
+  }
+  regenerate();
+});
+
+$('#copyBtn').addEventListener('click', async () => {
+  if (!state.generated) return;
+  await copyAndToast(state.generated, '已复制代码（' + state.generatedLines + ' 行）');
+});
+
+$('#downloadBtn').addEventListener('click', () => {
+  if (!state.generated) return;
+  const [ext] = LANG_EXT[state.lang];
+  const name = cleanRootName(state.rootName) + '.' + ext;
+  downloadFile(state.generated, name, LANG_EXT[state.lang][2]);
+  showToast('已下载：' + name);
+});
+
+$('#jsonInput').addEventListener('input', regenerate);
+
+/* 错误框按钮 */
+$('#errRetryBtn').addEventListener('click', () => {
+  $('#jsonInput').value = $('#errText').value;
+  regenerate();
+});
+$('#errEditBtn').addEventListener('click', () => openPasteModal($('#errText').value));
+
+/* 拖拽导入 */
+const jsonInput = $('#jsonInput');
+const dropHint = $('#dropHint');
+let dragCounter = 0;
+jsonInput.addEventListener('dragenter', (e) => {
+  e.preventDefault(); dragCounter++;
+  dropHint.classList.add('show');
+});
+jsonInput.addEventListener('dragover', (e) => e.preventDefault());
+jsonInput.addEventListener('dragleave', (e) => {
+  e.preventDefault(); dragCounter--;
+  if (dragCounter <= 0) { dragCounter = 0; dropHint.classList.remove('show'); }
+});
+jsonInput.addEventListener('drop', (e) => {
+  e.preventDefault(); dragCounter = 0; dropHint.classList.remove('show');
+  const file = e.dataTransfer.files[0];
+  if (file) readFile(file);
+});
+
+/* 主题切换 */
+const themeBtn = $('#themeBtn');
+const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+function setTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  themeBtn.innerHTML = dark ? SUN : MOON;
+  themeBtn.title = dark ? '切换到浅色' : '切换到深色';
+  try { localStorage.setItem('j2c-theme', dark ? 'dark' : 'light'); } catch {}
+}
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')));
+try {
+  const saved = localStorage.getItem('j2c-theme');
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(saved ? saved === 'dark' : prefersDark);
+} catch { setTheme(false); }
+
+/* 初始化 */
+setActiveLang('typescript');
+renderHighlighted(['// 在左侧输入 JSON，右侧将生成代码'], state.lang, $('#codeOutput'));
+</script>
+</body>
+</html>
