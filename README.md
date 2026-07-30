@@ -5,14 +5,14 @@
 
 ## 功能特性
 
-- 📝 **JSON 输入**：支持左侧直接编辑、粘贴 JSON 文本、拖拽 `.json` 文件导入，或从工具栏「粘贴」弹窗输入。
-- 🔄 **一键切换目标语言**：TypeScript / Go / Python 分段控件实时切换。
+- 📝 **JSON 输入**：支持左侧直接编辑、粘贴 JSON 文本、拖拽 `.json` 文件导入，或从工具栏「粘贴」弹窗输入；JSON 字符串、数字和关键字会实时高亮，并可一键格式化。
+- 🔄 **一键切换目标语言**：通过弹框选择 TypeScript、Go、Python、Java、Kotlin、Swift、C#、Rust、PHP、Dart、Objective-C 或 C++，实时生成对应类型定义。
 - 🧠 **智能类型推断**：
   - 递归合并对象数组为单一类型；
   - 键取并集，缺失键自动标记为可选；
   - 混合数组生成联合类型（TypeScript `string | number`，Go/Python 兜底）。
 - 🏷️ **根类型命名**：可自定义根类型名称，非法字符自动清理为 PascalCase。
-- 📋 **复制 / 下载代码**：一键复制生成结果，或下载 `.ts` / `.go` / `.py` 文件。
+- 📋 **复制 / 下载代码**：一键复制生成结果，或下载对应语言扩展名的代码文件。
 - 🎨 **深浅色主题切换**：跟随系统或手动切换，配置持久化到 `localStorage`。
 - 📊 **实时统计**：生成类型数与代码行数。
 
@@ -45,7 +45,7 @@ open index.html        # macOS
 
 - 单一 HTML 文件 + 独立 `favicon.svg`，原生 HTML / CSS / JavaScript，零依赖、零构建步骤。
 - 所有解析与生成均在浏览器本地完成，不上传任何数据。
-- 代码着色使用 `createElement` 构建 DOM，避免 `innerHTML` 注入。
+- JSON 源码与生成代码都使用 `createElement` 构建 DOM 高亮，避免将用户输入注入为 HTML。
 
 ## 在线访问
 

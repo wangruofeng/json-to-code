@@ -153,6 +153,8 @@
     background: var(--bg); font-size: 12px; color: var(--text-muted);
   }
   .panel-head b { color: var(--text); font-weight: 600; }
+  .panel-head .head-spacer { flex: 1; }
+  .panel-head .head-action { height: 26px; padding: 0 8px; font-size: 12px; }
   .panel-body { flex: 1; position: relative; min-height: 0; }
   .panel-body textarea, .panel-body pre {
     position: absolute; inset: 0; width: 100%; height: 100%;
@@ -163,6 +165,15 @@
   .panel-body textarea {
     background: var(--panel); color: var(--text); outline: none;
   }
+  .panel-body .json-highlight {
+    pointer-events: none; overflow: hidden; color: var(--c-ident);
+  }
+  .json-editor textarea {
+    z-index: 1; background: transparent; color: transparent;
+    caret-color: var(--text);
+  }
+  .json-editor textarea::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  .json-editor textarea::placeholder { color: var(--text-faint); }
   .panel-body pre {
     background: var(--panel); color: var(--c-ident);
     white-space: pre; word-wrap: normal;
@@ -217,6 +228,16 @@
   }
   .modal-body textarea:focus { outline: none; border-color: var(--accent); }
   .modal-foot { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+  .language-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .language-option {
+    min-height: 66px; padding: 12px; text-align: left; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--panel); color: var(--text); cursor: pointer;
+    font: inherit; transition: all .15s;
+  }
+  .language-option:hover, .language-option.active { border-color: var(--accent); background: var(--accent-soft); }
+  .language-option strong, .language-option span { display: block; }
+  .language-option strong { font-size: 13px; }
+  .language-option span { margin-top: 4px; color: var(--text-muted); font-size: 12px; }
 
   /* ---------- Toast ---------- */
   #toast {
@@ -251,6 +272,7 @@
     .logo .sub { display: none; }
     .btn { height: 32px; padding: 0 10px; font-size: 12.5px; }
     .root-type input { width: 70px; }
+    .language-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>
 </head>
@@ -261,7 +283,7 @@
     <div class="mark">{}&gt;</div>
     <div>
       JSON 转代码工具
-      <div class="sub">JSON → TypeScript / Go / Python</div>
+      <div class="sub">JSON → 多语言类型定义</div>
     </div>
   </div>
   <div class="spacer"></div>
@@ -284,11 +306,10 @@
 
   <div class="divider"></div>
 
-  <div class="seg" id="langSeg">
-    <button data-lang="typescript">TypeScript</button>
-    <button data-lang="go">Go</button>
-    <button data-lang="python">Python</button>
-  </div>
+  <button class="btn" id="languageBtn" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6 8-8"/><path d="M4 4h16v16H4z"/></svg>
+    <span id="languageBtnLabel">TypeScript</span>
+  </button>
 
   <div class="divider"></div>
 
@@ -323,8 +344,11 @@
     <div class="panel-head">
       <b>JSON 输入</b>
       <span>粘贴或拖拽 .json 文件</span>
+      <span class="head-spacer"></span>
+      <button class="btn ghost head-action" id="formatJsonBtn" title="格式化 JSON">格式化</button>
     </div>
-    <div class="panel-body">
+    <div class="panel-body json-editor">
+      <pre id="jsonHighlight" class="json-highlight" aria-hidden="true"></pre>
       <textarea id="jsonInput" placeholder='{&#10;  "在此粘贴 JSON": "左侧输入，右侧实时生成代码"&#10;}' spellcheck="false"></textarea>
       <div class="drop-hint" id="dropHint">松开以导入 JSON 文件</div>
     </div>
@@ -365,6 +389,19 @@
       <button class="btn" id="pasteCancelBtn">取消</button>
       <button class="btn primary" id="pasteLoadBtn">解析</button>
     </div>
+  </div>
+</div>
+
+<!-- Language modal -->
+<div class="modal-backdrop" id="languageModal" role="dialog" aria-modal="true" aria-labelledby="languageModalTitle">
+  <div class="modal" style="max-width:620px">
+    <div class="modal-head">
+      <h3 id="languageModalTitle">选择目标语言</h3>
+      <button class="icon-btn" id="languageCloseBtn" aria-label="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body"><div class="language-grid" id="languageGrid"></div></div>
   </div>
 </div>
 
@@ -590,7 +627,16 @@ function countLines(lines) {
 const LANG_EXT = {
   typescript: ['ts', 'TypeScript', 'application/typescript'],
   go: ['go', 'Go', 'text/x-go'],
-  python: ['py', 'Python', 'text/x-python']
+  python: ['py', 'Python', 'text/x-python'],
+  java: ['java', 'Java', 'text/x-java'],
+  kotlin: ['kt', 'Kotlin', 'text/x-kotlin'],
+  swift: ['swift', 'Swift', 'text/x-swift'],
+  csharp: ['cs', 'C#', 'text/x-csharp'],
+  rust: ['rs', 'Rust', 'text/x-rust'],
+  php: ['php', 'PHP', 'application/x-httpd-php'],
+  dart: ['dart', 'Dart', 'text/x-dart'],
+  objectivec: ['m', 'Objective-C', 'text/x-objectivec'],
+  cpp: ['hpp', 'C++', 'text/x-c++src']
 };
 
 function isNullable(type) {
@@ -805,10 +851,102 @@ function generatePython(type, rootName) {
   return defs;
 }
 
+/* --- Java / Kotlin / Swift / C# / Rust / PHP 生成器 --- */
+function generateClassLanguage(type, rootName, lang) {
+  const defs = [];
+  const emitted = new Set();
+  const cfg = {
+    java: {
+      open: n => `public class ${n} {`, close: '}', field: (n, t) => `    public ${t} ${toCamelCase(n)};`,
+      scalar: t => t.type === 'number' ? (t.integer ? 'Integer' : 'Double') : t.type === 'boolean' ? 'Boolean' : t.type === 'string' ? 'String' : 'Object',
+      array: t => `List<${t}>`, union: 'Object', head: ['import java.util.List;', '']
+    },
+    kotlin: {
+      open: n => `data class ${n}(`, close: ')', field: (n, t, optional, last) => `    val ${toCamelCase(n)}: ${t}${optional ? '?' : ''}${last ? '' : ','}`,
+      scalar: t => t.type === 'number' ? (t.integer ? 'Int' : 'Double') : t.type === 'boolean' ? 'Boolean' : t.type === 'string' ? 'String' : 'Any',
+      array: t => `List<${t}>`, union: 'Any', head: []
+    },
+    swift: {
+      open: n => `struct ${n}: Codable {`, close: '}', field: (n, t, optional) => `    let ${toCamelCase(n)}: ${t}${optional ? '?' : ''}`,
+      scalar: t => t.type === 'number' ? (t.integer ? 'Int' : 'Double') : t.type === 'boolean' ? 'Bool' : t.type === 'string' ? 'String' : 'Any',
+      array: t => `[${t}]`, union: 'Any', head: []
+    },
+    csharp: {
+      open: n => `public class ${n}\n{`, close: '}', field: (n, t, optional) => `    public ${t}${optional && !/[?]$/.test(t) ? '?' : ''} ${cleanTypeName(n, 'Field')} { get; set; }`,
+      scalar: t => t.type === 'number' ? (t.integer ? 'int' : 'double') : t.type === 'boolean' ? 'bool' : t.type === 'string' ? 'string' : 'object',
+      array: t => `List<${t}>`, union: 'object', head: ['using System.Collections.Generic;', '']
+    },
+    rust: {
+      open: n => `#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]\npub struct ${n} {`, close: '}', field: (n, t, optional) => `    pub ${toSnakeCase(n)}: ${optional ? `Option<${t}>` : t},`,
+      scalar: t => t.type === 'number' ? (t.integer ? 'i64' : 'f64') : t.type === 'boolean' ? 'bool' : t.type === 'string' ? 'String' : 'serde_json::Value',
+      array: t => `Vec<${t}>`, union: 'serde_json::Value', head: []
+    },
+    php: {
+      open: n => `class ${n} {`, close: '}', field: (n, t) => `    public ${t} $${toCamelCase(n)};`,
+      scalar: t => t.type === 'number' ? (t.integer ? 'int' : 'float') : t.type === 'boolean' ? 'bool' : t.type === 'string' ? 'string' : 'mixed',
+      array: () => 'array', union: 'mixed', head: ['<?php', '']
+    },
+    dart: {
+      open: n => `class ${n} {`, close: '}', field: (n, t, optional) => `  final ${t}${optional ? '?' : ''} ${toCamelCase(n)};`,
+      scalar: t => t.type === 'number' ? (t.integer ? 'int' : 'double') : t.type === 'boolean' ? 'bool' : t.type === 'string' ? 'String' : 'dynamic',
+      array: t => `List<${t}>`, union: 'dynamic', head: []
+    },
+    objectivec: {
+      open: n => `@interface ${n} : NSObject`, close: '@end', field: (n, t, optional) => {
+        const objectType = /\*|^id$/.test(t);
+        return `@property (nonatomic${objectType ? ', strong' : ''}${optional ? ', nullable' : ''}) ${t} ${toCamelCase(n)};`;
+      },
+      scalar: t => t.type === 'number' ? (t.integer ? 'NSInteger' : 'double') : t.type === 'boolean' ? 'BOOL' : t.type === 'string' ? 'NSString *' : 'id',
+      array: t => `NSArray<${t.replace(/\s*\*$/, '')} *> *`, union: 'id', head: ['#import <Foundation/Foundation.h>', '']
+    },
+    cpp: {
+      open: n => `struct ${n} {`, close: '};', field: (n, t, optional) => `  ${optional ? `std::optional<${t}>` : t} ${toCamelCase(n)};`,
+      scalar: t => t.type === 'number' ? (t.integer ? 'std::int64_t' : 'double') : t.type === 'boolean' ? 'bool' : t.type === 'string' ? 'std::string' : 'std::any',
+      array: t => `std::vector<${t}>`, union: 'std::any', head: ['#include <any>', '#include <cstdint>', '#include <optional>', '#include <string>', '#include <vector>', '']
+    }
+  }[lang];
+
+  function typeName(t, fallbackName) {
+    if (t.kind === 'scalar') return cfg.scalar(t);
+    if (t.kind === 'array') return cfg.array(typeName(t.item, fallbackName + 'Item'));
+    if (t.kind === 'union') {
+      if (isNullable(t)) {
+        const values = nonNullTypes(t);
+        return values.length === 1 ? typeName(values[0], fallbackName) : cfg.union;
+      }
+      return cfg.union;
+    }
+    const name = fallbackName;
+    if (!emitted.has(name)) {
+      emitted.add(name);
+      const entries = Object.entries(t.props);
+      const fields = entries.map(([key, prop], index) =>
+        cfg.field(key, typeName(prop.type, name + cleanTypeName(key, 'Item')), prop.optional, index === entries.length - 1)
+      );
+      defs.push(cfg.open(name));
+      defs.push(...fields);
+      defs.push(cfg.close, '');
+    }
+    return lang === 'objectivec' ? `${name} *` : name;
+  }
+
+  if (type.kind === 'object') {
+    typeName(type, rootName);
+  } else if (lang === 'kotlin') {
+    defs.push(`typealias ${rootName} = ${typeName(type, rootName)}`);
+  } else if (lang === 'rust') {
+    defs.push(`pub type ${rootName} = ${typeName(type, rootName)};`);
+  } else {
+    defs.push(cfg.open(rootName), cfg.field('value', typeName(type, rootName), false, true), cfg.close);
+  }
+  return [...cfg.head, ...defs].filter((line, index, all) => !(line === '' && all[index - 1] === ''));
+}
+
 function generateCode(type, lang, rootName) {
   if (lang === 'typescript') return generateTs(type, rootName);
   if (lang === 'go') return generateGo(type, rootName);
-  return generatePython(type, rootName);
+  if (lang === 'python') return generatePython(type, rootName);
+  return generateClassLanguage(type, rootName, lang);
 }
 
 /* ---------- 语法着色（仅关键字/类型/标识符三色，DOM 构建） ---------- */
@@ -821,13 +959,27 @@ function renderHighlighted(lines, lang, container) {
   const keywords = {
     typescript: new Set(['interface']),
     go: new Set(['package', 'type', 'struct']),
-    python: new Set(['from', 'import', 'class', 'def', 'pass', 'return', 'if', 'else', 'elif', 'for', 'while', 'in', 'is', 'not', 'and', 'or', 'True', 'False', 'None', '@dataclass'])
-  }[lang];
+    python: new Set(['from', 'import', 'class', 'def', 'pass', 'return', 'if', 'else', 'elif', 'for', 'while', 'in', 'is', 'not', 'and', 'or', 'True', 'False', 'None', '@dataclass']),
+    java: new Set(['public', 'class', 'import']), kotlin: new Set(['data', 'class', 'val', 'typealias']),
+    swift: new Set(['struct', 'let']), csharp: new Set(['public', 'class', 'using', 'get', 'set']),
+    rust: new Set(['pub', 'struct', 'type']), php: new Set(['class', 'public']),
+    dart: new Set(['class', 'final']), objectivec: new Set(['@interface', '@property', '@end', '#import']),
+    cpp: new Set(['struct'])
+  }[lang] || new Set();
   const typeRe = {
     typescript: /^(number|string|boolean|null|any)$/,
     go: /^(int|float64|bool|string|interface\{\})$/,
-    python: /^(int|float|str|bool|Any|Optional|list|None)$/
-  }[lang];
+    python: /^(int|float|str|bool|Any|Optional|list|None)$/,
+    java: /^(Integer|Double|Boolean|String|Object|List)$/,
+    kotlin: /^(Int|Double|Boolean|String|Any|List)$/,
+    swift: /^(Int|Double|Bool|String|Any)$/,
+    csharp: /^(int|double|bool|string|object|List)$/,
+    rust: /^(i64|f64|bool|String|Vec|Option|serde_json::Value)$/,
+    php: /^(int|float|bool|string|array|mixed)$/,
+    dart: /^(int|double|bool|String|dynamic|List)$/,
+    objectivec: /^(NSInteger|double|BOOL|NSString|NSArray|id|NSObject)$/,
+    cpp: /^(std::int64_t|double|bool|std::string|std::vector|std::optional|std::any)$/
+  }[lang] || /^$/;
 
   for (const line of lines) {
     const div = document.createElement('div');
@@ -878,6 +1030,25 @@ function renderHighlighted(lines, lang, container) {
   container.appendChild(code);
 }
 
+function renderJsonHighlighted(text) {
+  const container = $('#jsonHighlight');
+  container.replaceChildren();
+  const code = document.createElement('code');
+  code.style.display = 'block';
+  const tokenRe = /("(?:\\.|[^"\\])*")|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|(\btrue\b|\bfalse\b|\bnull\b)/g;
+  let last = 0;
+  for (const match of text.matchAll(tokenRe)) {
+    code.append(document.createTextNode(text.slice(last, match.index)));
+    const span = document.createElement('span');
+    span.className = match[1] ? 'tok-str' : match[2] ? 'tok-num' : 'tok-kw';
+    span.textContent = match[0];
+    code.append(span);
+    last = match.index + match[0].length;
+  }
+  code.append(document.createTextNode(text.slice(last)));
+  container.append(code);
+}
+
 /* ---------- 错误定位 ---------- */
 function parseErrorInfo(err, text) {
   const msg = (err && err.message) ? err.message : String(err);
@@ -909,6 +1080,7 @@ function hideError() {
 /* ---------- 核心转换流程 ---------- */
 function regenerate() {
   const text = $('#jsonInput').value;
+  renderJsonHighlighted(text);
   state.rawText = text;
   state.data = null;
   state.generated = '';
@@ -947,7 +1119,7 @@ function regenerate() {
   state.generatedLines = countLines(lines);
 
   // 统计类型数量：统计生成的 interface/type/struct/class 定义数
-  const typeLineRe = state.lang === 'typescript' ? /^interface\s+/ : state.lang === 'go' ? /^type\s+\w+\s+struct\s*\{/ : /^class\s+/;
+  const typeLineRe = state.lang === 'typescript' ? /^interface\s+/ : state.lang === 'go' ? /^type\s+\w+\s+struct\s*\{/ : state.lang === 'python' ? /^class\s+/ : state.lang === 'objectivec' ? /^@interface\s+/ : /^(?:public\s+)?(?:class|struct|data\s+class|pub\s+struct)\s+/;
   state.generatedTypes = lines.filter(l => typeLineRe.test(l.trim())).length;
 
   renderHighlighted(lines, state.lang, $('#codeOutput'));
@@ -994,9 +1166,14 @@ $('#pasteLoadBtn').addEventListener('click', () => {
   closePasteModal();
 });
 
-// 粘贴 modal 点击遮罩关闭
+// 弹框点击遮罩关闭
 $('#pasteModal').addEventListener('click', (e) => { if (e.target.id === 'pasteModal') closePasteModal(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePasteModal(); });
+$('#languageModal').addEventListener('click', (e) => { if (e.target.id === 'languageModal') closeLanguageModal(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  closePasteModal();
+  closeLanguageModal();
+});
 
 $('#sampleBtn').addEventListener('click', () => {
   const sample = {
@@ -1024,19 +1201,44 @@ $('#sampleBtn').addEventListener('click', () => {
   showToast('已加载示例');
 });
 
-document.querySelectorAll('#langSeg button').forEach(b => {
-  b.addEventListener('click', () => {
-    state.lang = b.dataset.lang;
-    setActiveLang(state.lang);
-    $('#langLabel').textContent = LANG_EXT[state.lang][1];
-    regenerate();
+const LANGUAGE_OPTIONS = [
+  ['typescript', 'TypeScript', '接口定义'], ['go', 'Go', 'struct'], ['python', 'Python', 'dataclass'],
+  ['java', 'Java', 'class'], ['kotlin', 'Kotlin', 'data class'], ['swift', 'Swift', 'Codable'],
+  ['csharp', 'C#', 'class'], ['rust', 'Rust', 'serde struct'], ['php', 'PHP', 'class'],
+  ['dart', 'Dart', 'class'], ['objectivec', 'Objective-C', 'interface'], ['cpp', 'C++', 'struct']
+];
+function renderLanguageOptions() {
+  const grid = $('#languageGrid');
+  grid.replaceChildren();
+  LANGUAGE_OPTIONS.forEach(([id, name, description]) => {
+    const button = document.createElement('button');
+    button.className = 'language-option';
+    button.dataset.lang = id;
+    button.innerHTML = `<strong>${name}</strong><span>${description}</span>`;
+    button.addEventListener('click', () => { selectLanguage(id); closeLanguageModal(); });
+    grid.append(button);
   });
-});
+}
+function selectLanguage(lang) {
+  state.lang = lang;
+  setActiveLang(lang);
+  $('#langLabel').textContent = LANG_EXT[lang][1];
+  $('#languageBtnLabel').textContent = LANG_EXT[lang][1];
+  regenerate();
+}
 function setActiveLang(lang) {
-  document.querySelectorAll('#langSeg button').forEach(b => {
+  document.querySelectorAll('#languageGrid button').forEach(b => {
     b.classList.toggle('active', b.dataset.lang === lang);
   });
 }
+function openLanguageModal() {
+  setActiveLang(state.lang);
+  $('#languageModal').classList.add('show');
+  setTimeout(() => $('#languageGrid button.active')?.focus(), 50);
+}
+function closeLanguageModal() { $('#languageModal').classList.remove('show'); }
+$('#languageBtn').addEventListener('click', openLanguageModal);
+$('#languageCloseBtn').addEventListener('click', closeLanguageModal);
 
 $('#rootTypeInput').addEventListener('input', () => {
   const input = $('#rootTypeInput');
@@ -1063,6 +1265,23 @@ $('#downloadBtn').addEventListener('click', () => {
 });
 
 $('#jsonInput').addEventListener('input', regenerate);
+$('#formatJsonBtn').addEventListener('click', () => {
+  const input = $('#jsonInput');
+  try {
+    input.value = JSON.stringify(JSON.parse(input.value), null, 2);
+    regenerate();
+    showToast('JSON 已格式化');
+  } catch (err) {
+    regenerate();
+    showToast('JSON 格式有误，无法格式化', false);
+  }
+});
+$('#jsonInput').addEventListener('scroll', () => {
+  const input = $('#jsonInput');
+  const highlight = $('#jsonHighlight');
+  highlight.scrollTop = input.scrollTop;
+  highlight.scrollLeft = input.scrollLeft;
+});
 
 /* 错误框按钮 */
 $('#errRetryBtn').addEventListener('click', () => {
@@ -1108,7 +1327,9 @@ try {
 } catch { setTheme(false); }
 
 /* 初始化 */
+renderLanguageOptions();
 setActiveLang('typescript');
+renderJsonHighlighted('');
 renderHighlighted(['// 在左侧输入 JSON，右侧将生成代码'], state.lang, $('#codeOutput'));
 </script>
 </body>
