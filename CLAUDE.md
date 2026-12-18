@@ -35,4 +35,4 @@
 
 ## 在线地址
 
-已部署到 GitHub Pages：https://blog.wangruofeng007.com/json-to-code/
+已部署到 GitHub Pages：https://wangruofeng.github.io/json-to-code/
